@@ -221,6 +221,7 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 
 <!-- 모달 -->
 <div id="modal" class="modal hidden"><div class="mbox" id="mbox"></div></div>
+<input type="file" id="impFile" accept=".json,application/json" class="hidden">
 
 <script>
 {
@@ -322,8 +323,12 @@ function openLib(){
     <div class="selBox"><b>현재 재생목록 (${slots.filter(x=>x.u).length}/5)</b>
       <button id="libClr" style="float:right;font-size:13px;padding:4px 10px;border-radius:999px;background:#fff">비우기</button><br>
       ${slots.filter(x=>x.u).length?slots.map((x,k)=>x.u?`<span>${k+1}. ${esc(titleOf(x.u))}</span>`:'').join(' '):'비어 있어요. 폴더에서 영상을 골라 담아 주세요. 다른 폴더에서도 이어서 담을 수 있어요.'}</div>
+    <div class="fact" style="margin-top:14px"><button id="exAll">📤 전체 내보내기</button><button id="exOne">📤 이 폴더만 내보내기</button><button id="imBtn">📥 파일에서 가져오기</button></div>
     <div class="mbtns"><button class="cancel" id="libC">닫기</button></div>`);
   libNote='';
+  $('exAll').onclick=()=>exportLib(lib.folders,'전체');
+  $('exOne').onclick=()=>exportLib([f],f.n);
+  $('imBtn').onclick=()=>{$('impFile').value='';$('impFile').click()};
   $('mbox').querySelectorAll('.chip[data-f]').forEach(b=>b.onclick=()=>{libF=+b.dataset.f;openLib()});
   $('fAdd').onclick=()=>nameBox('새 폴더 만들기','',n=>{lib.folders.push({n,items:[]});libF=lib.folders.length-1;saveLib()});
   $('fRen').onclick=()=>nameBox('폴더 이름 바꾸기',f.n,n=>{f.n=n;saveLib()});
@@ -383,6 +388,47 @@ function editItem(j){
   };
 }
 $('libBtn').onclick=()=>{libSel=[];openLib()};
+
+/* ---------- 파일로 내보내기 / 가져오기 ---------- */
+function exportLib(folders,label){
+  const n=folders.reduce((a,f)=>a+f.items.length,0);
+  if(!n){libNote='내보낼 영상이 없어요';openLib();return}
+  const data={app:'video-timer',ver:1,saved:new Date().toISOString(),folders:folders.map(f=>({n:f.n,items:f.items.map(it=>({u:it.u,t:it.t}))}))};
+  const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const name=`영상목록_${label.replace(/[\\/:*?"<>|]/g,'')}_${ds}.json`;
+  try{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+    a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+    libNote=`「${name}」 파일로 내보냈어요 (영상 ${n}개)`;
+  }catch(e){libNote='파일 저장에 실패했어요'}
+  openLib();
+}
+$('impFile').onchange=async()=>{
+  const file=$('impFile').files[0];if(!file)return;
+  let data;
+  try{data=JSON.parse(await file.text())}catch(e){libNote='파일을 읽을 수 없어요 (영상목록 파일이 맞는지 확인해 주세요)';openLib();return}
+  const folders=(data&&Array.isArray(data.folders)?data.folders:[]).map(f=>({n:String(f.n||'').trim().slice(0,20)||'가져온 폴더',
+    items:(Array.isArray(f.items)?f.items:[]).filter(it=>it&&parseYT(String(it.u||''))).map(it=>({u:String(it.u).trim(),t:String(it.t||'').slice(0,60)||'제목 없음'}))}));
+  const cnt=folders.reduce((a,f)=>a+f.items.length,0);
+  if(!folders.length||!cnt){libNote='이 파일에는 가져올 영상이 없어요';openLib();return}
+  openModal(`<h2>📥 가져오기</h2><p style="font-size:18px;line-height:1.6">폴더 ${folders.length}개, 영상 ${cnt}개가 들어 있어요.<br>어떻게 가져올까요?</p>
+    <div class="mbtns" style="flex-wrap:wrap"><button id="imMerge">합치기 (추천)</button><button class="cancel" id="imRep">바꾸기</button><button class="cancel" id="imC">취소</button></div>
+    <div class="hint" style="margin-top:10px">합치기: 지금 목록은 두고 없는 것만 추가 · 바꾸기: 지금 목록을 지우고 파일 내용으로</div>`);
+  $('imC').onclick=openLib;
+  $('imMerge').onclick=()=>{
+    let add=0;
+    for(const nf of folders){
+      let f=lib.folders.find(x=>x.n===nf.n);if(!f){f={n:nf.n,items:[]};lib.folders.push(f)}
+      for(const it of nf.items){if(!f.items.some(x=>keyOf(x.u)===keyOf(it.u))){f.items.push(it);add++}}
+    }
+    saveLib();libSel=[];libNote=`합치기 완료! 새 영상 ${add}개를 추가했어요`;openLib();
+  };
+  $('imRep').onclick=async()=>{
+    const ok=await confirmBox('지금 있는 영상 목록을 모두 지우고 파일 내용으로 바꿀까요?','바꾸기','취소');
+    if(ok){lib={folders};saveLib();libF=0;libSel=[];libNote=`바꾸기 완료! 영상 ${cnt}개를 가져왔어요`}
+    openLib();
+  };
+};
 
 /* ---------- 모드 ---------- */
 let mode=store.get('mode','time');
