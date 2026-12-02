@@ -303,7 +303,8 @@ async function openSave(i){
   if($('svT')&&!$('svT').value){$('svT').value=t;$('svT').placeholder='제목을 입력하세요 (예: 공룡 노래)'}
 }
 
-let libF=0,libSel=[];
+let libF=0,libSel=[],libNote='';
+function titleOf(u){const k=keyOf(u);for(const f of lib.folders)for(const it of f.items)if(keyOf(it.u)===k)return it.t;return titles[k]||u}
 function openLib(){
   libF=Math.min(libF,lib.folders.length-1);
   const f=lib.folders[libF];
@@ -316,9 +317,13 @@ function openLib(){
     <div class="chips">${lib.folders.map((x,i)=>`<button class="chip ${i===libF?'on':''}" data-f="${i}">📁 ${esc(x.n)} (${x.items.length})</button>`).join('')}<button class="chip add" id="fAdd">＋ 새 폴더</button></div>
     <div class="fact"><button id="fRen">✏️ 폴더 이름 변경</button><button id="fDel">🗑 폴더 삭제</button>${f.items.length?'<button id="fAll">이 폴더에서 채우기</button>':''}</div>
     <div class="libList">${rows}</div>
-    <div class="selBox">${libSel.length?'<b>고른 영상</b> '+libSel.map((it,k)=>`<span>${k+1}. ${esc(it.t)}</span>`).join(' '):'여러 폴더에서 섞어 고를 수 있어요 (최대 5개)'}</div>
-    <div class="msg" id="libMsg">${f.items.length?'볼 영상을 순서대로 눌러 고르세요':''}</div>
-    <div class="mbtns"><button class="cancel" id="libC">닫기</button><button id="libOk">선택한 ${libSel.length}개 넣기</button></div>`);
+    <div class="msg" id="libMsg">${esc(libNote)}</div>
+    <div class="mbtns" style="margin-top:6px"><button id="libOk">▶ 재생목록에 담기 (${libSel.length}개)</button></div>
+    <div class="selBox"><b>현재 재생목록 (${slots.filter(x=>x.u).length}/5)</b>
+      <button id="libClr" style="float:right;font-size:13px;padding:4px 10px;border-radius:999px;background:#fff">비우기</button><br>
+      ${slots.filter(x=>x.u).length?slots.map((x,k)=>x.u?`<span>${k+1}. ${esc(titleOf(x.u))}</span>`:'').join(' '):'비어 있어요. 폴더에서 영상을 골라 담아 주세요. 다른 폴더에서도 이어서 담을 수 있어요.'}</div>
+    <div class="mbtns"><button class="cancel" id="libC">닫기</button></div>`);
+  libNote='';
   $('mbox').querySelectorAll('.chip[data-f]').forEach(b=>b.onclick=()=>{libF=+b.dataset.f;openLib()});
   $('fAdd').onclick=()=>nameBox('새 폴더 만들기','',n=>{lib.folders.push({n,items:[]});libF=lib.folders.length-1;saveLib()});
   $('fRen').onclick=()=>nameBox('폴더 이름 바꾸기',f.n,n=>{f.n=n;saveLib()});
@@ -327,11 +332,12 @@ function openLib(){
     if(ok){libSel=libSel.filter(x=>!f.items.includes(x));lib.folders.splice(libF,1);if(!lib.folders.length)lib.folders.push({n:'기본',items:[]});libF=0;saveLib()}
     openLib();
   };
-  if($('fAll'))$('fAll').onclick=()=>{for(const it of f.items){if(libSel.length>=5)break;if(!libSel.includes(it))libSel.push(it)}openLib()};
+  if($('fAll'))$('fAll').onclick=()=>{const room=slots.filter(x=>!x.u).length;for(const it of f.items){if(libSel.length>=room)break;if(!libSel.includes(it))libSel.push(it)}if(!room)libNote='최대 5개가 넘으면 더 이상 담을 수 없습니다.';openLib()};
   $('mbox').querySelectorAll('.li').forEach(r=>r.onclick=e=>{
     if(e.target.closest('.ib'))return;
     const it=f.items[+r.dataset.j],o=libSel.indexOf(it);
-    if(o>=0)libSel.splice(o,1);else{if(libSel.length>=5){$('libMsg').textContent='5개까지만 고를 수 있어요';return}libSel.push(it)}
+    const room=slots.filter(x=>!x.u).length;
+    if(o>=0)libSel.splice(o,1);else{if(libSel.length>=room){$('libMsg').textContent='최대 5개가 넘으면 더 이상 담을 수 없습니다.';return}libSel.push(it)}
     openLib();
   });
   $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
@@ -340,12 +346,15 @@ function openLib(){
     openLib();
   });
   $('mbox').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editItem(+b.dataset.e));
-  $('libC').onclick=()=>{libSel=[];closeModal()};
+  $('libC').onclick=()=>{libSel=[];libNote='';closeModal()};
   $('libOk').onclick=()=>{
     if(!libSel.length){$('libMsg').textContent='영상을 먼저 골라 주세요';return}
-    slots=Array.from({length:5},(_,k)=>({u:libSel[k]?libSel[k].u:'',on:true}));
-    saveSlots();drawSlots();libSel=[];closeModal();
+    const empty=slots.map((x,k)=>x.u?-1:k).filter(k=>k>=0);
+    if(libSel.length>empty.length){$('libMsg').textContent=`최대 5개가 넘으면 더 이상 담을 수 없습니다. (남은 자리 ${empty.length}개)`;return}
+    libSel.forEach((it,k)=>{slots[empty[k]]={u:it.u,on:true}});
+    saveSlots();drawSlots();libNote=`${libSel.length}개를 담았어요!`;libSel=[];openLib();
   };
+  $('libClr').onclick=()=>{slots=Array.from({length:5},()=>({u:'',on:true}));saveSlots();drawSlots();libNote='재생목록을 비웠어요';openLib()};
 }
 function nameBox(title,val,done){
   openModal(`<h2>${title}</h2><input id="nbI" class="fin" maxlength="20" placeholder="폴더 이름 (예: 공룡, 동요, 영어)">
