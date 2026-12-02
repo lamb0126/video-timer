@@ -30,6 +30,25 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 .chk.on{background:var(--mint);color:var(--ink);box-shadow:0 3px 0 #94d6bf}
 .clr{width:36px;height:36px;border-radius:50%;background:#f1eef0;font-size:16px;flex:none}
 #nextBtn{display:none}
+.star{width:36px;height:36px;border-radius:50%;background:var(--yellow);font-size:17px;flex:none;box-shadow:0 2px 0 #ecd98a}
+.libBtn{font-size:18px;padding:10px 18px;border-radius:999px;background:var(--sky);box-shadow:0 4px 0 #a6cdf0;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
+.chip{font-size:16px;padding:8px 14px;border-radius:999px;background:#f1eef0;box-shadow:0 3px 0 #d8d2d6}
+.chip.on{background:var(--pink2);color:#fff;box-shadow:0 3px 0 #e05c7e}
+.chip.add{background:#fff;border:2px dashed var(--pink)}
+.fact{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+.fact button{font-size:14px;padding:6px 12px;border-radius:999px;background:#f8f4f6}
+.libList{text-align:left;max-height:46vh;overflow:auto;border-top:2px dashed #f6d3dc;border-bottom:2px dashed #f6d3dc;padding:6px 0}
+.li{display:flex;align-items:center;gap:8px;padding:8px 4px;border-radius:14px;cursor:pointer}
+.li.sel{background:#fff0f4}
+.li .ord{width:32px;height:32px;border-radius:50%;border:3px solid var(--pink);display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.li.sel .ord{background:var(--pink2);border-color:var(--pink2);color:#fff}
+.li .tt{flex:1;min-width:0}.li .tt b{display:block;font-weight:400;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .tt small{display:block;font-size:12px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .ib{width:36px;height:36px;border-radius:50%;background:#f1eef0;font-size:15px;flex:none}
+.empty{text-align:center;opacity:.6;padding:18px 0;font-size:16px}
+.fin{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:14px;border:2px solid var(--pink);margin:6px 0 10px}
+.flab{text-align:left;font-size:16px;opacity:.8}
 .modes{display:flex;gap:10px;justify-content:center;margin-bottom:6px}
 .mode{flex:1;max-width:220px;font-size:20px;padding:14px 10px;border-radius:20px;background:#f1eef0;color:#9a8a92;box-shadow:0 4px 0 #d8d2d6}
 .mode.on{background:var(--pink2);color:#fff;box-shadow:0 4px 0 #e05c7e}
@@ -135,8 +154,9 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 
     <div class="card">
       <h2>무엇을 볼까요?</h2>
+      <button class="libBtn" id="libBtn">📚 목록에서 불러오기</button>
       <div id="urls"></div>
-      <div class="hint">최대 5개 · 「▶ 재생」인 영상을 순서대로 재생 · 주소는 자동 저장<br>영상·재생목록 주소 모두 가능</div>
+      <div class="hint">최대 5개 · 「▶ 재생」인 영상을 순서대로 재생 · ⭐를 누르면 영상 목록에 저장<br>영상·재생목록 주소 모두 가능</div>
     </div>
 
     <div class="card">
@@ -206,7 +226,7 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('videoTimer_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('videoTimer_'+k,JSON.stringify(v))}catch(e){}}};
 
-let cfg={maxOn:store.get('maxOn2',false),maxMin:store.get('maxMin',30),pw:store.get('pw','0000'),sound:store.get('sound',true),vol:store.get('vol',0.7),mel:store.get('mel','star'),warn:store.get('warn',true)};
+let cfg={maxOn:store.get('maxOn2',false),maxMin:store.get('maxMin',30),pw:store.get('pw','0000'),sound:store.get('sound',true),vol:store.get('vol',0.7),mel:store.get('mel','star'),warn:store.get('warn',true),warnSec:store.get('warnSec',20)};
 const saveCfg=()=>{for(const k in cfg)store.set(k==='maxOn'?'maxOn2':k,cfg[k])};
 
 /* ---------- 시간 선택 ---------- */
@@ -223,13 +243,134 @@ function drawSlots(){
   $('urls').innerHTML=slots.map((s,i)=>`<div class="urow"><span class="no">${i+1}</span>
     <input class="urlin" data-i="${i}" placeholder="유튜브 주소 ${i+1}" autocomplete="off">
     <button class="chk ${s.on?'on':''}" data-c="${i}" title="누르면 재생/안 함이 바뀌어요">${s.on?'▶ 재생':'안 함'}</button>
+    <button class="star" data-s="${i}" title="영상 목록에 저장">⭐</button>
     <button class="clr" data-x="${i}" title="지우기">✕</button></div>`).join('');
+  $('urls').querySelectorAll('.star').forEach(b=>b.onclick=()=>openSave(+b.dataset.s));
   $('urls').querySelectorAll('.urlin').forEach(el=>{el.value=slots[+el.dataset.i].u;el.oninput=()=>{slots[+el.dataset.i].u=el.value.trim();saveSlots()}});
   $('urls').querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const s=slots[+b.dataset.c];s.on=!s.on;saveSlots();drawSlots()});
   $('urls').querySelectorAll('.clr').forEach(b=>b.onclick=()=>{slots[+b.dataset.x].u='';saveSlots();drawSlots()});
 }
 drawSlots();
 showMin();
+
+/* ---------- 📚 영상 목록 (폴더별 저장) ---------- */
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lib=store.get('lib',null);
+if(!lib||!Array.isArray(lib.folders)||!lib.folders.length)lib={folders:[{n:'기본',items:[]}]};
+const saveLib=()=>store.set('lib',lib);
+let titles=store.get('titles',{});
+const keyOf=u=>{const p=parseYT(u);return p?(p.vid||('list:'+p.list)):u};
+async function guessTitle(u){
+  const k=keyOf(u);if(titles[k])return titles[k];
+  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);
+    const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(u),{signal:c.signal});
+    if(r.ok){const j=await r.json();if(j.title){titles[k]=j.title;store.set('titles',titles);return j.title}}}catch(e){}
+  return '';
+}
+function folderSelect(id,cur){
+  return `<select id="${id}" class="fin">${lib.folders.map((f,i)=>`<option value="${i}" ${i===cur?'selected':''}>📁 ${esc(f.n)}</option>`).join('')}<option value="new">＋ 새 폴더 만들기</option></select>
+  <input id="${id}New" class="fin hidden" placeholder="새 폴더 이름 (예: 공룡, 동요)" maxlength="20">`;
+}
+function bindFolderSelect(id){$(id).onchange=()=>$(id+'New').classList.toggle('hidden',$(id).value!=='new')}
+function pickFolder(id){
+  if($(id).value!=='new')return +$(id).value;
+  const n=$(id+'New').value.trim();if(!n)return -1;
+  lib.folders.push({n,items:[]});return lib.folders.length-1;
+}
+let lastFolder=0;
+async function openSave(i){
+  const u=slots[i].u;
+  if(!u){alertBox(`${i+1}번 칸에 주소가 없어요`);return}
+  if(parseYT(u)===false){alertBox(`${i+1}번 주소가 올바르지 않아요`);return}
+  openModal(`<h2>⭐ 영상 목록에 저장</h2>
+    <div class="flab">제목 (짧게 고쳐도 돼요)</div><input id="svT" class="fin" maxlength="60" placeholder="제목 불러오는 중…">
+    <div class="flab">폴더</div>${folderSelect('svF',Math.min(lastFolder,lib.folders.length-1))}
+    <div class="msg" id="svMsg"></div>
+    <div class="mbtns"><button class="cancel" id="svC">취소</button><button id="svOk">저장</button></div>`);
+  bindFolderSelect('svF');
+  $('svC').onclick=closeModal;
+  $('svOk').onclick=()=>{
+    const t=$('svT').value.trim()||`영상 ${i+1}`;
+    const fi=pickFolder('svF');if(fi<0){$('svMsg').textContent='새 폴더 이름을 넣어 주세요';return}
+    const f=lib.folders[fi],k=keyOf(u),ex=f.items.find(x=>keyOf(x.u)===k);
+    if(ex){ex.t=t;ex.u=u}else f.items.push({u,t});
+    lastFolder=fi;saveLib();
+    $('svMsg').style.color='#2f9a74';$('svMsg').textContent=ex?'이미 있어서 제목만 바꿨어요':`「${f.n}」 폴더에 저장했어요!`;setTimeout(closeModal,800);
+  };
+  const t=await guessTitle(u);
+  if($('svT')&&!$('svT').value){$('svT').value=t;$('svT').placeholder='제목을 입력하세요 (예: 공룡 노래)'}
+}
+
+let libF=0,libSel=[];
+function openLib(){
+  libF=Math.min(libF,lib.folders.length-1);
+  const f=lib.folders[libF];
+  const rows=f.items.length?f.items.map((it,j)=>{const o=libSel.indexOf(j);
+    return `<div class="li ${o>=0?'sel':''}" data-j="${j}"><span class="ord">${o>=0?o+1:''}</span>
+      <span class="tt"><b>${esc(it.t)}</b><small>${esc(it.u)}</small></span>
+      <button class="ib" data-e="${j}" title="고치기">✏</button><button class="ib" data-d="${j}" title="삭제">🗑</button></div>`}).join('')
+    :'<div class="empty">이 폴더는 비어 있어요.<br>주소 칸 옆 ⭐를 눌러 저장하세요.</div>';
+  openModal(`<h2>📚 영상 목록</h2>
+    <div class="chips">${lib.folders.map((x,i)=>`<button class="chip ${i===libF?'on':''}" data-f="${i}">📁 ${esc(x.n)} (${x.items.length})</button>`).join('')}<button class="chip add" id="fAdd">＋ 새 폴더</button></div>
+    <div class="fact"><button id="fRen">✏️ 폴더 이름 변경</button><button id="fDel">🗑 폴더 삭제</button>${f.items.length?'<button id="fAll">앞 5개 고르기</button>':''}</div>
+    <div class="libList">${rows}</div>
+    <div class="msg" id="libMsg">${f.items.length?'볼 영상을 순서대로 눌러 고르세요 (최대 5개)':''}</div>
+    <div class="mbtns"><button class="cancel" id="libC">닫기</button><button id="libOk">선택한 ${libSel.length}개 넣기</button></div>`);
+  $('mbox').querySelectorAll('.chip[data-f]').forEach(b=>b.onclick=()=>{libF=+b.dataset.f;libSel=[];openLib()});
+  $('fAdd').onclick=()=>nameBox('새 폴더 만들기','',n=>{lib.folders.push({n,items:[]});libF=lib.folders.length-1;libSel=[];saveLib()});
+  $('fRen').onclick=()=>nameBox('폴더 이름 바꾸기',f.n,n=>{f.n=n;saveLib()});
+  $('fDel').onclick=async()=>{
+    const ok=await confirmBox(`「${esc(f.n)}」 폴더와 안의 영상 ${f.items.length}개를 지울까요?`,'지우기','취소');
+    if(ok){lib.folders.splice(libF,1);if(!lib.folders.length)lib.folders.push({n:'기본',items:[]});libF=0;libSel=[];saveLib()}
+    openLib();
+  };
+  if($('fAll'))$('fAll').onclick=()=>{libSel=f.items.slice(0,5).map((_,j)=>j);openLib()};
+  $('mbox').querySelectorAll('.li').forEach(r=>r.onclick=e=>{
+    if(e.target.closest('.ib'))return;
+    const j=+r.dataset.j,o=libSel.indexOf(j);
+    if(o>=0)libSel.splice(o,1);else{if(libSel.length>=5){$('libMsg').textContent='5개까지만 고를 수 있어요';return}libSel.push(j)}
+    openLib();
+  });
+  $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
+    const j=+b.dataset.d,ok=await confirmBox(`「${esc(f.items[j].t)}」을(를) 목록에서 지울까요?`,'지우기','취소');
+    if(ok){f.items.splice(j,1);libSel=libSel.filter(x=>x!==j).map(x=>x>j?x-1:x);saveLib()}
+    openLib();
+  });
+  $('mbox').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editItem(+b.dataset.e));
+  $('libC').onclick=()=>{libSel=[];closeModal()};
+  $('libOk').onclick=()=>{
+    if(!libSel.length){$('libMsg').textContent='영상을 먼저 골라 주세요';return}
+    slots=Array.from({length:5},(_,k)=>({u:libSel[k]!==undefined?f.items[libSel[k]].u:'',on:true}));
+    saveSlots();drawSlots();libSel=[];closeModal();
+  };
+}
+function nameBox(title,val,done){
+  openModal(`<h2>${title}</h2><input id="nbI" class="fin" maxlength="20" placeholder="폴더 이름 (예: 공룡, 동요, 영어)">
+    <div class="msg" id="nbM"></div><div class="mbtns"><button class="cancel" id="nbC">취소</button><button id="nbO">확인</button></div>`);
+  $('nbI').value=val;$('nbI').focus();
+  $('nbC').onclick=openLib;
+  $('nbO').onclick=()=>{const n=$('nbI').value.trim();if(!n){$('nbM').textContent='이름을 넣어 주세요';return}done(n);openLib()};
+}
+function editItem(j){
+  const f=lib.folders[libF],it=f.items[j];
+  openModal(`<h2>✏ 영상 고치기</h2>
+    <div class="flab">제목</div><input id="edT" class="fin" maxlength="60">
+    <div class="flab">주소</div><input id="edU" class="fin">
+    <div class="flab">폴더</div>${folderSelect('edF',libF)}
+    <div class="msg" id="edM"></div><div class="mbtns"><button class="cancel" id="edC">취소</button><button id="edO">저장</button></div>`);
+  $('edT').value=it.t;$('edU').value=it.u;bindFolderSelect('edF');
+  $('edC').onclick=openLib;
+  $('edO').onclick=()=>{
+    const t=$('edT').value.trim(),u=$('edU').value.trim();
+    if(!t){$('edM').textContent='제목을 넣어 주세요';return}
+    if(!parseYT(u)){$('edM').textContent='유튜브 주소가 올바르지 않아요';return}
+    const fi=pickFolder('edF');if(fi<0){$('edM').textContent='새 폴더 이름을 넣어 주세요';return}
+    it.t=t;it.u=u;
+    if(fi!==libF){f.items.splice(j,1);lib.folders[fi].items.push(it);libSel=[]}
+    saveLib();openLib();
+  };
+}
+$('libBtn').onclick=()=>{libSel=[];openLib()};
 
 /* ---------- 모드 ---------- */
 let mode=store.get('mode','time');
@@ -320,18 +461,19 @@ function openSettings(){
     <div class="set">소리<button class="tog ${cfg.sound?'on':''}" id="sTog"></button></div>
     <div class="set">음량<input type="range" id="vol" min="0.1" max="1" step="0.1" value="${cfg.vol}"></div>
     <div class="set">멜로디<span style="display:flex;gap:6px;align-items:center"><select id="mel" style="width:170px">${opts}</select><button id="preview" title="미리 듣기" style="width:44px;height:44px;border-radius:50%;background:var(--yellow);font-size:20px;box-shadow:0 3px 0 #ecd98a;flex:none">♪</button></span></div>
-    <div class="set">1분 전 깜빡임<button class="tog ${cfg.warn?'on':''}" id="wTog"></button></div>
+    <div class="set">종료 전 깜빡임<span style="display:flex;gap:8px;align-items:center"><button class="tog ${cfg.warn?'on':''}" id="wTog"></button><input type="number" id="wSec" inputmode="numeric" min="5" max="600" value="${cfg.warnSec}" style="font:inherit;font-size:18px;padding:6px 8px;border-radius:12px;border:2px solid var(--pink);width:80px">초 전</span></div>
     <div class="set">편수 모드<br>최대 시청 시간<span style="display:flex;gap:8px;align-items:center"><button class="tog ${cfg.maxOn?'on':''}" id="mxTog" title="끄면 제한 없음"></button><input type="number" id="mxMin" inputmode="numeric" min="1" max="600" value="${cfg.maxMin}" style="font:inherit;font-size:18px;padding:6px 8px;border-radius:12px;border:2px solid var(--pink);width:80px">분</span></div>
     <div class="hint" id="mxHint" style="text-align:left;margin:4px 4px 0"></div>
     <div class="msg" id="smsg"></div>
     <div class="mbtns"><button class="cancel" id="sClose">닫기</button><button id="sSave">저장</button></div>`);
   let snd=cfg.sound,wrn=cfg.warn,mxo=cfg.maxOn;
-  const mxDraw=()=>{$('mxMin').disabled=!mxo;$('mxMin').style.opacity=mxo?1:.35;
+  const mxDraw=()=>{
     $('mxHint').textContent=mxo?`편수 모드에서 시작하고 ${$('mxMin').value||'?'}분이 지나면 영상이 남아도 종료돼요`:'제한 없음 (정해진 편수가 끝날 때까지 봐요)'};
   $('mxTog').onclick=e=>{mxo=!mxo;e.target.classList.toggle('on',mxo);mxDraw()};
-  $('mxMin').oninput=mxDraw;mxDraw();
+  $('mxMin').oninput=()=>{if(!mxo){mxo=true;$('mxTog').classList.add('on')}mxDraw()};mxDraw();
   $('sTog').onclick=e=>{snd=!snd;e.target.classList.toggle('on',snd)};
   $('wTog').onclick=e=>{wrn=!wrn;e.target.classList.toggle('on',wrn)};
+  $('wSec').oninput=()=>{if(!wrn){wrn=true;$('wTog').classList.add('on')}};
   $('preview').onclick=()=>{ensureAC();playOnce($('mel').value,+$('vol').value)};
   $('sClose').onclick=closeModal;
   $('sSave').onclick=()=>{
@@ -341,6 +483,9 @@ function openSettings(){
       if(a!==b){$('smsg').textContent='두 비밀번호가 서로 달라요';return}
       cfg.pw=a;
     }
+    const ws=Math.round(+$('wSec').value);
+    if(wrn&&!(ws>=5&&ws<=600)){$('smsg').textContent='깜빡임은 5~600초 사이로 입력해 주세요';return}
+    if(wrn)cfg.warnSec=ws;
     const mv=Math.round(+$('mxMin').value);
     if(mxo&&!(mv>=1&&mv<=600)){$('smsg').textContent='최대 시청 시간을 1~600분으로 입력해 주세요';return}
     cfg.sound=snd;cfg.warn=wrn;cfg.maxOn=mxo;if(mxo)cfg.maxMin=mv;drawMode();cfg.vol=+$('vol').value;cfg.mel=$('mel').value;saveCfg();
@@ -408,6 +553,7 @@ function makePlayer(it){
   player=new YT.Player('player',{width:'100%',height:'100%',videoId:it.kind==='video'?it.vid:undefined,playerVars:pv,
     events:{onReady:e=>{try{e.target.playVideo()}catch(x){}},
       onStateChange:e=>{
+        if(e.data===1){try{const d=e.target.getVideoData();if(d&&d.video_id&&d.title&&!titles[d.video_id]){titles[d.video_id]=d.title;store.set('titles',titles)}}catch(x){}}
         if(e.data!==0||state!=='run')return;
         if(it.kind==='list'){try{const pl=e.target.getPlaylist();if(pl&&e.target.getPlaylistIndex()<pl.length-1)return}catch(x){}}
         nextItem();
@@ -519,7 +665,7 @@ function update(){
   tt.classList.toggle('calc',calc);
   tt.textContent=calc?'계산 중…':fmt(left);
   $('ring').setAttribute('stroke-dashoffset',String(calc||!total?0:C*(1-Math.max(0,left)/total)));
-  if(!calc&&cfg.warn&&!warned&&left<=60000&&left>0&&total>60000){warned=true;$('timerBox').classList.add('blink');ding()}
+  const wms=cfg.warnSec*1000;if(!calc&&cfg.warn&&!warned&&left<=wms&&left>0&&total>wms){warned=true;$('timerBox').classList.add('blink');ding()}
   if(runMode==='time'&&left<=0)finish();
 }
 function finish(){
