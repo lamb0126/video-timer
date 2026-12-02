@@ -36,8 +36,8 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 .chip{font-size:16px;padding:8px 14px;border-radius:999px;background:#f1eef0;box-shadow:0 3px 0 #d8d2d6}
 .chip.on{background:var(--pink2);color:#fff;box-shadow:0 3px 0 #e05c7e}
 .chip.add{background:#fff;border:2px dashed var(--pink)}
-.fact{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
-.fact button{font-size:14px;padding:6px 12px;border-radius:999px;background:#f8f4f6}
+.fact{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px}
+.fact button{font-size:14px;padding:6px 12px;border-radius:999px;background:#f8f4f6;white-space:nowrap}
 .libList{text-align:left;max-height:46vh;overflow:auto;border-top:2px dashed #f6d3dc;border-bottom:2px dashed #f6d3dc;padding:6px 0}
 .li{display:flex;align-items:center;gap:8px;padding:8px 4px;border-radius:14px;cursor:pointer}
 .li.sel{background:#fff0f4}
@@ -46,6 +46,8 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 .li .tt{flex:1;min-width:0}.li .tt b{display:block;font-weight:400;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .li .tt small{display:block;font-size:12px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .li .ib{width:36px;height:36px;border-radius:50%;background:#f1eef0;font-size:15px;flex:none}
+.selBox{font-size:15px;text-align:left;background:#fff6e0;border-radius:14px;padding:8px 12px;margin-top:10px;line-height:1.6}
+.selBox span{display:inline-block;margin-right:8px}
 .empty{text-align:center;opacity:.6;padding:18px 0;font-size:16px}
 .fin{width:100%;font:inherit;font-size:18px;padding:10px 12px;border-radius:14px;border:2px solid var(--pink);margin:6px 0 10px}
 .flab{text-align:left;font-size:16px;opacity:.8}
@@ -305,42 +307,43 @@ let libF=0,libSel=[];
 function openLib(){
   libF=Math.min(libF,lib.folders.length-1);
   const f=lib.folders[libF];
-  const rows=f.items.length?f.items.map((it,j)=>{const o=libSel.indexOf(j);
+  const rows=f.items.length?f.items.map((it,j)=>{const o=libSel.indexOf(it);
     return `<div class="li ${o>=0?'sel':''}" data-j="${j}"><span class="ord">${o>=0?o+1:''}</span>
       <span class="tt"><b>${esc(it.t)}</b><small>${esc(it.u)}</small></span>
       <button class="ib" data-e="${j}" title="고치기">✏</button><button class="ib" data-d="${j}" title="삭제">🗑</button></div>`}).join('')
     :'<div class="empty">이 폴더는 비어 있어요.<br>주소 칸 옆 ⭐를 눌러 저장하세요.</div>';
   openModal(`<h2>📚 영상 목록</h2>
     <div class="chips">${lib.folders.map((x,i)=>`<button class="chip ${i===libF?'on':''}" data-f="${i}">📁 ${esc(x.n)} (${x.items.length})</button>`).join('')}<button class="chip add" id="fAdd">＋ 새 폴더</button></div>
-    <div class="fact"><button id="fRen">✏️ 폴더 이름 변경</button><button id="fDel">🗑 폴더 삭제</button>${f.items.length?'<button id="fAll">앞 5개 고르기</button>':''}</div>
+    <div class="fact"><button id="fRen">✏️ 폴더 이름 변경</button><button id="fDel">🗑 폴더 삭제</button>${f.items.length?'<button id="fAll">이 폴더에서 채우기</button>':''}</div>
     <div class="libList">${rows}</div>
-    <div class="msg" id="libMsg">${f.items.length?'볼 영상을 순서대로 눌러 고르세요 (최대 5개)':''}</div>
+    <div class="selBox">${libSel.length?'<b>고른 영상</b> '+libSel.map((it,k)=>`<span>${k+1}. ${esc(it.t)}</span>`).join(' '):'여러 폴더에서 섞어 고를 수 있어요 (최대 5개)'}</div>
+    <div class="msg" id="libMsg">${f.items.length?'볼 영상을 순서대로 눌러 고르세요':''}</div>
     <div class="mbtns"><button class="cancel" id="libC">닫기</button><button id="libOk">선택한 ${libSel.length}개 넣기</button></div>`);
-  $('mbox').querySelectorAll('.chip[data-f]').forEach(b=>b.onclick=()=>{libF=+b.dataset.f;libSel=[];openLib()});
-  $('fAdd').onclick=()=>nameBox('새 폴더 만들기','',n=>{lib.folders.push({n,items:[]});libF=lib.folders.length-1;libSel=[];saveLib()});
+  $('mbox').querySelectorAll('.chip[data-f]').forEach(b=>b.onclick=()=>{libF=+b.dataset.f;openLib()});
+  $('fAdd').onclick=()=>nameBox('새 폴더 만들기','',n=>{lib.folders.push({n,items:[]});libF=lib.folders.length-1;saveLib()});
   $('fRen').onclick=()=>nameBox('폴더 이름 바꾸기',f.n,n=>{f.n=n;saveLib()});
   $('fDel').onclick=async()=>{
     const ok=await confirmBox(`「${esc(f.n)}」 폴더와 안의 영상 ${f.items.length}개를 지울까요?`,'지우기','취소');
-    if(ok){lib.folders.splice(libF,1);if(!lib.folders.length)lib.folders.push({n:'기본',items:[]});libF=0;libSel=[];saveLib()}
+    if(ok){libSel=libSel.filter(x=>!f.items.includes(x));lib.folders.splice(libF,1);if(!lib.folders.length)lib.folders.push({n:'기본',items:[]});libF=0;saveLib()}
     openLib();
   };
-  if($('fAll'))$('fAll').onclick=()=>{libSel=f.items.slice(0,5).map((_,j)=>j);openLib()};
+  if($('fAll'))$('fAll').onclick=()=>{for(const it of f.items){if(libSel.length>=5)break;if(!libSel.includes(it))libSel.push(it)}openLib()};
   $('mbox').querySelectorAll('.li').forEach(r=>r.onclick=e=>{
     if(e.target.closest('.ib'))return;
-    const j=+r.dataset.j,o=libSel.indexOf(j);
-    if(o>=0)libSel.splice(o,1);else{if(libSel.length>=5){$('libMsg').textContent='5개까지만 고를 수 있어요';return}libSel.push(j)}
+    const it=f.items[+r.dataset.j],o=libSel.indexOf(it);
+    if(o>=0)libSel.splice(o,1);else{if(libSel.length>=5){$('libMsg').textContent='5개까지만 고를 수 있어요';return}libSel.push(it)}
     openLib();
   });
   $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
     const j=+b.dataset.d,ok=await confirmBox(`「${esc(f.items[j].t)}」을(를) 목록에서 지울까요?`,'지우기','취소');
-    if(ok){f.items.splice(j,1);libSel=libSel.filter(x=>x!==j).map(x=>x>j?x-1:x);saveLib()}
+    if(ok){libSel=libSel.filter(x=>x!==f.items[j]);f.items.splice(j,1);saveLib()}
     openLib();
   });
   $('mbox').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editItem(+b.dataset.e));
   $('libC').onclick=()=>{libSel=[];closeModal()};
   $('libOk').onclick=()=>{
     if(!libSel.length){$('libMsg').textContent='영상을 먼저 골라 주세요';return}
-    slots=Array.from({length:5},(_,k)=>({u:libSel[k]!==undefined?f.items[libSel[k]].u:'',on:true}));
+    slots=Array.from({length:5},(_,k)=>({u:libSel[k]?libSel[k].u:'',on:true}));
     saveSlots();drawSlots();libSel=[];closeModal();
   };
 }
@@ -366,7 +369,7 @@ function editItem(j){
     if(!parseYT(u)){$('edM').textContent='유튜브 주소가 올바르지 않아요';return}
     const fi=pickFolder('edF');if(fi<0){$('edM').textContent='새 폴더 이름을 넣어 주세요';return}
     it.t=t;it.u=u;
-    if(fi!==libF){f.items.splice(j,1);lib.folders[fi].items.push(it);libSel=[]}
+    if(fi!==libF){f.items.splice(j,1);lib.folders[fi].items.push(it)}
     saveLib();openLib();
   };
 }
