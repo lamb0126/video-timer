@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>영상 시청 타이머</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#ffb8c9;--pink2:#ff7f9f;--mint:#bdeedc;--sky:#cfe8ff;--yellow:#fff1b8;--ink:#5a4650;--bg:#fff6f8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'Jua','Arial Rounded MT Bold','Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow:hidden;user-select:none}
+button{font-family:inherit;cursor:pointer;border:0;color:var(--ink)}
+.hidden{display:none!important}
+
+/* 시작 화면 */
+#setup{height:100%;overflow:auto;padding:24px 16px 40px;background:linear-gradient(180deg,#ffe3ea 0%,#fff6f8 45%,#e8f7f1 100%)}
+.wrap{max-width:560px;margin:0 auto;text-align:center}
+h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
+.sub{font-size:18px;opacity:.8;margin:0 0 14px}
+.card{background:#fff;border-radius:28px;padding:20px;margin:14px 0;box-shadow:0 6px 0 #f6d3dc}
+.card h2{font-size:22px;font-weight:400;margin:0 0 12px}
+.urlin{width:100%;font:inherit;font-size:18px;padding:14px 16px;border-radius:18px;border:3px solid var(--pink);outline:none}
+.urlin:focus{border-color:var(--pink2)}
+.hint{font-size:14px;opacity:.65;margin-top:8px;line-height:1.5}
+.urow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.urow .no{width:30px;height:30px;border-radius:50%;background:var(--pink);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.urow .urlin{flex:1;font-size:16px;padding:10px 12px}
+.chk{width:78px;height:44px;white-space:nowrap;border-radius:14px;background:#f1eef0;color:#9a8a92;font-size:17px;flex:none;box-shadow:0 3px 0 #d8d2d6}
+.chk.on{background:var(--mint);color:var(--ink);box-shadow:0 3px 0 #94d6bf}
+.clr{width:36px;height:36px;border-radius:50%;background:#f1eef0;font-size:16px;flex:none}
+#nextBtn{display:none}
+.timeRow{display:flex;align-items:center;justify-content:center;gap:16px}
+.round{width:72px;height:72px;border-radius:50%;font-size:40px;background:var(--mint);box-shadow:0 5px 0 #94d6bf}
+.round:active,.quick button:active,.big:active,.key:active{transform:translateY(3px);box-shadow:none}
+#minView{font-size:72px;min-width:150px;line-height:1}
+#minView small{font-size:26px}
+.quick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.quick button{font-size:20px;padding:10px 18px;border-radius:999px;background:var(--yellow);box-shadow:0 4px 0 #ecd98a}
+.big{font-size:30px;padding:18px 48px;border-radius:999px;background:var(--pink2);color:#fff;box-shadow:0 7px 0 #e05c7e;margin-top:8px}
+.row2{display:flex;justify-content:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+.ghost{font-size:17px;padding:10px 16px;border-radius:999px;background:#fff;box-shadow:0 3px 0 #f0d0d8}
+.bunnyTop{width:130px;height:130px;margin:0 auto}
+
+/* 시청 화면 */
+#watch{position:fixed;inset:0;background:#000}
+#player{position:absolute;inset:0;width:100%;height:100%}
+#noVideo{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:26px;text-align:center;padding:20px;background:#2b2230}
+#errBox{position:absolute;left:50%;top:20px;transform:translateX(-50%);background:#fff;color:var(--ink);padding:12px 20px;border-radius:16px;font-size:18px;z-index:5;max-width:90%;text-align:center}
+#topBtns{position:absolute;left:12px;top:12px;display:flex;gap:8px;z-index:4;opacity:.55}
+#topBtns:hover{opacity:1}
+#topBtns button{background:rgba(255,255,255,.9);border-radius:999px;padding:8px 14px;font-size:16px}
+
+/* 타이머 (오른쪽 아래 → 가운데) */
+#timerBox{position:fixed;z-index:50;width:124px;height:124px;left:0;top:0;transform:translate(-50%,-50%) scale(1);transition:left 1.1s cubic-bezier(.5,0,.2,1),top 1.1s cubic-bezier(.5,0,.2,1),transform 1.1s cubic-bezier(.5,0,.2,1)}
+#timerBox svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+#timeTxt{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:22px;color:var(--ink)}
+#stopBtn{position:absolute;right:-4px;top:-4px;width:30px;height:30px;border-radius:50%;background:#fff;font-size:16px;box-shadow:0 2px 4px rgba(0,0,0,.3);opacity:.6}
+#timerBox.center #stopBtn{display:none}
+#timerBox.blink{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.35}}
+#timerBox.center{animation:none}
+
+/* 종료 화면 */
+#endOv{position:fixed;inset:0;z-index:40;background:radial-gradient(circle at 50% 30%,#ffe3ea,#ffc4d3 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;opacity:0;transition:opacity .6s}
+#endOv.show{opacity:1}
+#slot{width:174px;height:174px;flex:none}
+#endMsg{font-size:clamp(36px,8vw,64px);color:#d9466c;text-shadow:0 4px 0 #fff;margin:0;text-align:center;animation:pop 1.2s ease-in-out infinite alternate}
+@keyframes pop{to{transform:scale(1.06)}}
+.endSub{font-size:18px;opacity:.8}
+
+/* 키패드 */
+.pad{background:#fff;border-radius:26px;padding:14px;box-shadow:0 6px 0 #f2bccb;text-align:center}
+.pad .ttl{font-size:18px;margin-bottom:6px}
+.dots{display:flex;gap:12px;justify-content:center;margin:6px 0 10px}
+.dots i{width:18px;height:18px;border-radius:50%;border:3px solid var(--pink2)}
+.dots i.on{background:var(--pink2)}
+.keys{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center}
+.key{height:54px;border-radius:16px;font-size:26px;background:var(--sky);box-shadow:0 4px 0 #a6cdf0}
+.key.sm{font-size:18px;background:#f1eef0;box-shadow:0 4px 0 #d8d2d6}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.err{color:#d9466c;font-size:16px;min-height:20px;margin-top:6px}
+
+/* 모달 */
+.modal{position:fixed;inset:0;z-index:80;background:rgba(90,70,80,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{background:#fff;border-radius:28px;padding:22px;width:min(420px,100%);max-height:92vh;overflow:auto;text-align:center}
+.mbox h2{font-weight:400;font-size:26px;margin:0 0 14px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:2px dashed #f6d3dc;font-size:19px;text-align:left}
+.set input[type=password],.set select{font:inherit;font-size:18px;padding:8px 10px;border-radius:12px;border:2px solid var(--pink);width:140px}
+.set input[type=range]{width:140px}
+.tog{width:64px;height:36px;border-radius:999px;background:#ddd;position:relative;flex:none}
+.tog::after{content:'';position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:.2s}
+.tog.on{background:var(--pink2)}.tog.on::after{left:32px}
+.mbtns{display:flex;gap:10px;justify-content:center;margin-top:16px}
+.mbtns button{font-size:20px;padding:12px 22px;border-radius:999px;background:var(--mint);box-shadow:0 4px 0 #94d6bf}
+.mbtns .cancel{background:#f1eef0;box-shadow:0 4px 0 #d8d2d6}
+.msg{min-height:22px;font-size:16px;color:#d9466c;margin-top:8px}
+</style>
+</head>
+<body>
+
+<!-- 토끼 그림 (공용) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="bunny">
+      <ellipse cx="38" cy="26" rx="11" ry="26" fill="#fff" stroke="#e9c7d1" stroke-width="2"/>
+      <ellipse cx="38" cy="28" rx="5" ry="18" fill="#ffc4d3"/>
+      <ellipse cx="62" cy="26" rx="11" ry="26" fill="#fff" stroke="#e9c7d1" stroke-width="2"/>
+      <ellipse cx="62" cy="28" rx="5" ry="18" fill="#ffc4d3"/>
+      <circle cx="50" cy="62" r="30" fill="#fff" stroke="#e9c7d1" stroke-width="2"/>
+      <circle cx="34" cy="70" r="6" fill="#ffc4d3" opacity=".8"/>
+      <circle cx="66" cy="70" r="6" fill="#ffc4d3" opacity=".8"/>
+      <path d="M46 68 Q50 72 54 68" fill="#ff7f9f"/>
+      <path d="M50 72 Q46 78 42 75 M50 72 Q54 78 58 75" fill="none" stroke="#5a4650" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="eyesOpen"><circle cx="40" cy="58" r="4" fill="#5a4650"/><circle cx="60" cy="58" r="4" fill="#5a4650"/><circle cx="41.5" cy="56.5" r="1.3" fill="#fff"/><circle cx="61.5" cy="56.5" r="1.3" fill="#fff"/></g>
+    <g id="eyesSleep"><path d="M35 58 Q40 62 45 58 M55 58 Q60 62 65 58" fill="none" stroke="#5a4650" stroke-width="2.5" stroke-linecap="round"/></g>
+  </defs>
+</svg>
+
+<!-- 시작 화면 -->
+<section id="setup">
+  <div class="wrap">
+    <svg class="bunnyTop" viewBox="0 0 100 100"><use href="#bunny"/><use href="#eyesOpen"/></svg>
+    <h1>영상 시청 타이머</h1>
+    <p class="sub">토끼랑 약속해요! 정해진 시간만큼만 봐요</p>
+
+    <div class="card">
+      <h2>무엇을 볼까요?</h2>
+      <div id="urls"></div>
+      <div class="hint">최대 5개 · 「▶ 재생」인 영상을 순서대로 재생 · 주소는 자동 저장<br>영상·재생목록 주소 모두 가능 · 모두 비우면 타이머만 작동</div>
+    </div>
+
+    <div class="card">
+      <h2>얼마나 볼까요?</h2>
+      <div class="timeRow">
+        <button class="round" id="minus">−</button>
+        <div id="minView"><span id="minNum">20</span><small>분</small></div>
+        <button class="round" id="plus">+</button>
+      </div>
+      <div class="quick">
+        <button data-m="10">10분</button><button data-m="20">20분</button>
+        <button data-m="30">30분</button><button data-m="60">1시간</button>
+      </div>
+    </div>
+
+    <button class="big" id="startBtn">▶ 시작!</button>
+    <div class="row2">
+      <button class="ghost" id="setBtn">⚙ 보호자 설정</button>
+      <button class="ghost" id="testBtn">10초 테스트</button>
+    </div>
+  </div>
+</section>
+
+<!-- 시청 화면 -->
+<section id="watch" class="hidden">
+  <div id="player"></div>
+  <div id="noVideo" class="hidden">
+    <svg viewBox="0 0 100 100" style="width:140px"><use href="#bunny"/><use href="#eyesOpen"/></svg>
+    <p>영상 주소가 없어서 타이머만 작동 중이에요</p>
+  </div>
+  <div id="errBox" class="hidden"></div>
+  <div id="topBtns"><button id="fsBtn">⛶ 전체 화면</button><button id="nextBtn">⏭ 다음 영상</button></div>
+</section>
+
+<!-- 타이머 -->
+<div id="timerBox" class="hidden">
+  <svg viewBox="0 0 124 124">
+    <circle cx="62" cy="62" r="58" fill="#fff"/>
+    <circle cx="62" cy="62" r="52" fill="none" stroke="#f6dce3" stroke-width="9"/>
+    <circle id="ring" cx="62" cy="62" r="52" fill="none" stroke="#ff7f9f" stroke-width="9" stroke-linecap="round" transform="rotate(-90 62 62)" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+    <svg x="27" y="12" width="70" height="70" viewBox="0 0 100 100"><use href="#bunny"/><use id="eyes" href="#eyesOpen"/></svg>
+  </svg>
+  <div id="timeTxt">20:00</div>
+  <button id="stopBtn" title="보호자: 그만하기">✕</button>
+</div>
+
+<!-- 종료 화면 -->
+<div id="endOv" class="hidden">
+  <div id="slot"></div>
+  <div id="endMsg">이제는 그만 봐요!</div>
+  <div class="endSub">보호자가 비밀번호를 눌러 주세요</div>
+  <div id="endPad"></div>
+</div>
+
+<!-- 모달 -->
+<div id="modal" class="modal hidden"><div class="mbox" id="mbox"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('videoTimer_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem('videoTimer_'+k,JSON.stringify(v))}catch(e){}}};
+
+let cfg={pw:store.get('pw','0000'),sound:store.get('sound',true),vol:store.get('vol',0.7),mel:store.get('mel','star'),warn:store.get('warn',true)};
+const saveCfg=()=>{for(const k in cfg)store.set(k,cfg[k])};
+
+/* ---------- 시간 선택 ---------- */
+let mins=store.get('mins',20);
+const showMin=()=>{$('minNum').textContent=mins};
+$('minus').onclick=()=>{mins=Math.max(1,mins-(mins>10?5:1));showMin()};
+$('plus').onclick=()=>{mins=Math.min(180,mins+(mins>=10?5:1));showMin()};
+document.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>{mins=+b.dataset.m;showMin()});
+/* ---------- 유튜브 주소 5칸 (자동 저장) ---------- */
+let slots=store.get('slots',null);
+if(!Array.isArray(slots)||slots.length!==5)slots=Array.from({length:5},()=>({u:'',on:true}));
+const saveSlots=()=>store.set('slots',slots);
+function drawSlots(){
+  $('urls').innerHTML=slots.map((s,i)=>`<div class="urow"><span class="no">${i+1}</span>
+    <input class="urlin" data-i="${i}" placeholder="유튜브 주소 ${i+1}" autocomplete="off">
+    <button class="chk ${s.on?'on':''}" data-c="${i}" title="누르면 재생/안 함이 바뀌어요">${s.on?'▶ 재생':'안 함'}</button>
+    <button class="clr" data-x="${i}" title="지우기">✕</button></div>`).join('');
+  $('urls').querySelectorAll('.urlin').forEach(el=>{el.value=slots[+el.dataset.i].u;el.oninput=()=>{slots[+el.dataset.i].u=el.value.trim();saveSlots()}});
+  $('urls').querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const s=slots[+b.dataset.c];s.on=!s.on;saveSlots();drawSlots()});
+  $('urls').querySelectorAll('.clr').forEach(b=>b.onclick=()=>{slots[+b.dataset.x].u='';saveSlots();drawSlots()});
+}
+drawSlots();
+showMin();
+
+/* ---------- 소리 (Web Audio) ---------- */
+let ac=null,melTimer=null,playing=false;
+const ensureAC=()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}};
+const N={C4:261.6,D4:293.7,E4:329.6,F4:349.2,G4:392,A4:440,B4:493.9,C5:523.3,D5:587.3,E5:659.3,G5:784};
+const MELS={
+  star:{name:'반짝반짝 작은 별',bpm:150,notes:[['C4',1],['C4',1],['G4',1],['G4',1],['A4',1],['A4',1],['G4',2],['F4',1],['F4',1],['E4',1],['E4',1],['D4',1],['D4',1],['C4',2]]},
+  bye:{name:'안녕 멜로디',bpm:140,notes:[['G4',1],['E4',1],['C5',2],['A4',1],['G4',1],['E4',2],['F4',1],['D4',1],['G4',1],['B4',1],['C5',3]]},
+  bell:{name:'딩동 종소리',bpm:120,notes:[['E5',1],['C5',1],['D5',1],['G4',2],['G4',1],['D5',1],['E5',1],['C5',3]]}
+};
+function tone(f,t,d,v){
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+d*0.95);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);
+}
+function playOnce(key,vol){
+  if(!ac)return 0;
+  const m=MELS[key]||MELS.star,beat=60/m.bpm;let t=ac.currentTime+0.05;
+  for(const [n,len] of m.notes){tone(N[n],t,beat*len,0.35*vol);t+=beat*len}
+  return (t-ac.currentTime)*1000;
+}
+function startMelody(){
+  if(!cfg.sound)return;ensureAC();playing=true;
+  const loop=()=>{if(!playing)return;const ms=playOnce(cfg.mel,cfg.vol);melTimer=setTimeout(loop,ms+1500)};loop();
+}
+function stopMelody(){playing=false;clearTimeout(melTimer)}
+function ding(){if(!cfg.sound||!ac)return;tone(N.G5,ac.currentTime+0.02,0.5,0.25*cfg.vol);tone(N.E5,ac.currentTime+0.3,0.7,0.25*cfg.vol)}
+
+/* ---------- 키패드 ---------- */
+function makePad(host,title,onDone){
+  let val='';
+  host.innerHTML=`<div class="pad"><div class="ttl">${title}</div><div class="dots">${'<i></i>'.repeat(4)}</div>
+   <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="key" data-k="${n}">${n}</button>`).join('')}
+   <button class="key sm" data-k="c">지움</button><button class="key" data-k="0">0</button><button class="key sm" data-k="b">⌫</button></div>
+   <div class="err"></div></div>`;
+  const pad=host.firstElementChild,dots=pad.querySelectorAll('.dots i'),err=pad.querySelector('.err');
+  const draw=()=>dots.forEach((d,i)=>d.classList.toggle('on',i<val.length));
+  pad.querySelectorAll('.key').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k;err.textContent='';
+    if(k==='c')val='';else if(k==='b')val=val.slice(0,-1);else if(val.length<4)val+=k;
+    draw();
+    if(val.length===4){
+      if(val===cfg.pw){onDone()}
+      else{err.textContent='비밀번호가 달라요';pad.classList.remove('shake');void pad.offsetWidth;pad.classList.add('shake');val='';setTimeout(draw,250)}
+    }
+  });
+}
+function openModal(html){$('mbox').innerHTML=html;$('modal').classList.remove('hidden')}
+function closeModal(){$('modal').classList.add('hidden');$('mbox').innerHTML=''}
+function askPw(title,ok){
+  openModal(`<div id="mpad"></div><div class="mbtns"><button class="cancel" id="mcancel">취소</button></div>`);
+  makePad($('mpad'),title,()=>{closeModal();ok()});
+  $('mcancel').onclick=closeModal;
+}
+
+/* ---------- 설정 ---------- */
+$('setBtn').onclick=()=>askPw('보호자 비밀번호',openSettings);
+function openSettings(){
+  const opts=Object.entries(MELS).map(([k,m])=>`<option value="${k}" ${k===cfg.mel?'selected':''}>${m.name}</option>`).join('');
+  openModal(`<h2>⚙ 보호자 설정</h2>
+    <div class="set">새 비밀번호<input type="password" id="np1" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"></div>
+    <div class="set">한 번 더<input type="password" id="np2" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"></div>
+    <div class="set">소리<button class="tog ${cfg.sound?'on':''}" id="sTog"></button></div>
+    <div class="set">음량<input type="range" id="vol" min="0.1" max="1" step="0.1" value="${cfg.vol}"></div>
+    <div class="set">멜로디<select id="mel">${opts}</select></div>
+    <div class="set">1분 전 깜빡임<button class="tog ${cfg.warn?'on':''}" id="wTog"></button></div>
+    <div class="mbtns"><button class="cancel" id="preview">♪ 미리 듣기</button></div>
+    <div class="msg" id="smsg"></div>
+    <div class="mbtns"><button class="cancel" id="sClose">닫기</button><button id="sSave">저장</button></div>`);
+  let snd=cfg.sound,wrn=cfg.warn;
+  $('sTog').onclick=e=>{snd=!snd;e.target.classList.toggle('on',snd)};
+  $('wTog').onclick=e=>{wrn=!wrn;e.target.classList.toggle('on',wrn)};
+  $('preview').onclick=()=>{ensureAC();playOnce($('mel').value,+$('vol').value)};
+  $('sClose').onclick=closeModal;
+  $('sSave').onclick=()=>{
+    const a=$('np1').value,b=$('np2').value;
+    if(a||b){
+      if(!/^\d{4}$/.test(a)){$('smsg').textContent='비밀번호는 숫자 4자리로 해 주세요';return}
+      if(a!==b){$('smsg').textContent='두 비밀번호가 서로 달라요';return}
+      cfg.pw=a;
+    }
+    cfg.sound=snd;cfg.warn=wrn;cfg.vol=+$('vol').value;cfg.mel=$('mel').value;saveCfg();
+    $('smsg').style.color='#2f9a74';$('smsg').textContent='저장했어요!';setTimeout(closeModal,700);
+  };
+}
+
+/* ---------- 유튜브 ---------- */
+let ytReady=false,player=null;
+window.onYouTubeIframeAPIReady=()=>{ytReady=true};
+const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+
+function parseYT(u){
+  u=(u||'').trim();if(!u)return null;
+  const list=(u.match(/[?&]list=([\w-]+)/)||[])[1];
+  const vid=(u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)||[])[1]||(/^[\w-]{11}$/.test(u)?u:null);
+  if(!vid&&!list)return false;
+  return {vid,list};
+}
+function showErr(t){$('errBox').textContent=t;$('errBox').classList.remove('hidden')}
+let queue=[],qi=0;
+function playNext(){
+  if(state!=='run'||queue.length<2)return;
+  qi=(qi+1)%queue.length;$('errBox').classList.add('hidden');makePlayer(queue[qi]);
+}
+function makePlayer(info){
+  try{player&&player.destroy()}catch(e){}player=null;
+  const pv={autoplay:1,rel:0,fs:0,playsinline:1,modestbranding:1};
+  if(location.protocol.startsWith('http'))pv.origin=location.origin;
+  if(info.list){pv.listType='playlist';pv.list=info.list}
+  $('player').outerHTML='<div id="player"></div>';
+  player=new YT.Player('player',{width:'100%',height:'100%',videoId:info.vid||undefined,playerVars:pv,
+    events:{onReady:e=>{try{e.target.playVideo()}catch(x){}},
+            onStateChange:e=>{if(e.data===0&&state==='run'){
+              // 재생목록이면 목록 끝에서만 다음으로
+              try{const pl=e.target.getPlaylist&&e.target.getPlaylist();if(pl&&e.target.getPlaylistIndex()<pl.length-1)return}catch(x){}
+              playNext()}},
+            onError:e=>{const m={2:'주소가 올바르지 않아요',5:'이 영상은 재생할 수 없어요',100:'영상을 찾을 수 없어요',101:'이 영상은 다른 곳에서 재생이 막혀 있어요',150:'이 영상은 다른 곳에서 재생이 막혀 있어요',153:'재생 설정 오류(153): 파일 여는 방식을 바꿔야 해요'};showErr(m[e.data]||('재생 오류 '+e.data))}}});
+}
+
+/* ---------- 타이머 ---------- */
+let endAt=0,total=0,tick=null,warned=false,state='idle';
+const C=326.7;
+function fmt(ms){const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function place(){
+  const tb=$('timerBox');
+  if(state==='end'){const r=$('slot').getBoundingClientRect();tb.style.left=(r.left+r.width/2)+'px';tb.style.top=(r.top+r.height/2)+'px'}
+  else{tb.style.left=(innerWidth-62-18)+'px';tb.style.top=(innerHeight-62-18)+'px'}
+}
+addEventListener('resize',place);
+
+function start(sec){
+  ensureAC();
+  queue=[];qi=0;
+  for(let i=0;i<5;i++){const s=slots[i];if(!s.on||!s.u)continue;
+    const p=parseYT(s.u);if(p===false){alertBox(`${i+1}번 유튜브 주소가 올바르지 않아요`);return}queue.push(p)}
+  if(!queue.length&&slots.some(s=>s.u)){alertBox('재생할 영상이 선택되지 않았어요.<br>주소 옆 버튼을 눌러 「▶ 재생」으로 바꿔 주세요.');return}
+  const info=queue[0]||null;
+  $('nextBtn').style.display=queue.length>1?'inline-block':'none';
+  store.set('mins',mins);
+  total=sec*1000;endAt=Date.now()+total;warned=false;state='run';
+  $('setup').classList.add('hidden');$('watch').classList.remove('hidden');$('errBox').classList.add('hidden');
+  const tb=$('timerBox');tb.classList.remove('hidden','center','blink');tb.style.transform='';
+  $('eyes').setAttribute('href','#eyesOpen');
+  tb.style.transition='none';place();void tb.offsetWidth;tb.style.transition='';
+  if(info){$('noVideo').classList.add('hidden');
+    if(ytReady)makePlayer(info);
+    else{let n=0;const w=setInterval(()=>{if(ytReady){clearInterval(w);makePlayer(info)}else if(++n>40){clearInterval(w);showErr('유튜브를 불러오지 못했어요 (인터넷 확인)')}},250)}
+  }else{$('noVideo').classList.remove('hidden')}
+  clearInterval(tick);tick=setInterval(update,250);update();
+}
+function alertBox(t){openModal(`<h2>앗!</h2><p style="font-size:20px">${t}</p><div class="mbtns"><button id="okb">확인</button></div>`);$('okb').onclick=closeModal}
+
+function update(){
+  const left=endAt-Date.now();
+  $('timeTxt').textContent=fmt(left);
+  $('ring').setAttribute('stroke-dashoffset',String(C*(1-Math.max(0,left)/total)));
+  if(cfg.warn&&!warned&&left<=60000&&total>60000){warned=true;$('timerBox').classList.add('blink');ding()}
+  if(left<=0)finish();
+}
+function finish(){
+  clearInterval(tick);state='end';
+  try{player&&player.pauseVideo()}catch(e){}
+  const tb=$('timerBox');tb.classList.remove('blink');tb.classList.add('center');
+  $('eyes').setAttribute('href','#eyesSleep');
+  const ov=$('endOv');ov.classList.remove('hidden');void ov.offsetWidth;ov.classList.add('show');
+  makePad($('endPad'),'보호자 비밀번호',release);
+  requestAnimationFrame(()=>{place();tb.style.transform='translate(-50%,-50%) scale(1.4)'});
+  startMelody();
+  // 혹시 영상이 다시 재생되면 계속 멈춤
+  tick=setInterval(()=>{try{if(player&&player.getPlayerState&&player.getPlayerState()===1)player.pauseVideo()}catch(e){}},1000);
+}
+function release(){
+  stopMelody();clearInterval(tick);state='idle';
+  const ov=$('endOv');ov.classList.remove('show');ov.classList.add('hidden');
+  $('timerBox').classList.add('hidden');
+  try{player&&player.stopVideo()}catch(e){}
+  try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+  $('watch').classList.add('hidden');$('setup').classList.remove('hidden');
+}
+$('startBtn').onclick=()=>start(mins*60);
+$('testBtn').onclick=()=>start(10);
+$('stopBtn').onclick=()=>askPw('보호자: 지금 그만하기',release);
+$('nextBtn').onclick=playNext;
+$('fsBtn').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+
+// 페이지를 떠나려 하면 확인 (시청 중일 때)
+addEventListener('beforeunload',e=>{if(state!=='idle'){e.preventDefault();e.returnValue=''}});
+}
+</script>
+</body>
+</html>
