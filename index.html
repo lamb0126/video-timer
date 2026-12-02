@@ -30,6 +30,13 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 .chk.on{background:var(--mint);color:var(--ink);box-shadow:0 3px 0 #94d6bf}
 .clr{width:36px;height:36px;border-radius:50%;background:#f1eef0;font-size:16px;flex:none}
 #nextBtn{display:none}
+.modes{display:flex;gap:10px;justify-content:center;margin-bottom:6px}
+.mode{flex:1;max-width:220px;font-size:20px;padding:14px 10px;border-radius:20px;background:#f1eef0;color:#9a8a92;box-shadow:0 4px 0 #d8d2d6}
+.mode.on{background:var(--pink2);color:#fff;box-shadow:0 4px 0 #e05c7e}
+.maxRow{display:flex;align-items:center;justify-content:center;gap:14px;font-size:20px;margin:12px 0 4px}
+.dim{opacity:.35;pointer-events:none}
+#epTxt{position:absolute;left:50%;top:-14px;transform:translateX(-50%);background:var(--pink2);color:#fff;font-size:15px;padding:3px 10px;border-radius:999px;white-space:nowrap}
+#timeTxt.calc{font-size:15px;bottom:20px}
 .timeRow{display:flex;align-items:center;justify-content:center;gap:16px}
 .round{width:72px;height:72px;border-radius:50%;font-size:40px;background:var(--mint);box-shadow:0 5px 0 #94d6bf}
 .round:active,.quick button:active,.big:active,.key:active{transform:translateY(3px);box-shadow:none}
@@ -129,11 +136,14 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
     <div class="card">
       <h2>무엇을 볼까요?</h2>
       <div id="urls"></div>
-      <div class="hint">최대 5개 · 「▶ 재생」인 영상을 순서대로 재생 · 주소는 자동 저장<br>영상·재생목록 주소 모두 가능 · 모두 비우면 타이머만 작동</div>
+      <div class="hint">최대 5개 · 「▶ 재생」인 영상을 순서대로 재생 · 주소는 자동 저장<br>영상·재생목록 주소 모두 가능</div>
     </div>
 
     <div class="card">
-      <h2>얼마나 볼까요?</h2>
+      <h2>어떻게 볼까요?</h2>
+      <div class="modes"><button class="mode" id="mTime">⏱ 시간 모드</button><button class="mode" id="mEp">🎬 편수 모드</button></div>
+      <div class="hint" id="modeDesc"></div>
+      <div id="timeArea">
       <div class="timeRow">
         <button class="round" id="minus">−</button>
         <div id="minView"><span id="minNum">20</span><small>분</small></div>
@@ -142,6 +152,7 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
       <div class="quick">
         <button data-m="10">10분</button><button data-m="20">20분</button>
         <button data-m="30">30분</button><button data-m="60">1시간</button>
+      </div>
       </div>
     </div>
 
@@ -156,6 +167,7 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 <!-- 시청 화면 -->
 <section id="watch" class="hidden">
   <div id="player"></div>
+  <div id="helperWrap" style="position:absolute;left:-9999px;top:0;width:200px;height:120px"><div id="helper"></div></div>
   <div id="noVideo" class="hidden">
     <svg viewBox="0 0 100 100" style="width:140px"><use href="#bunny"/><use href="#eyesOpen"/></svg>
     <p>영상 주소가 없어서 타이머만 작동 중이에요</p>
@@ -172,6 +184,7 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
     <circle id="ring" cx="62" cy="62" r="52" fill="none" stroke="#ff7f9f" stroke-width="9" stroke-linecap="round" transform="rotate(-90 62 62)" stroke-dasharray="326.7" stroke-dashoffset="0"/>
     <svg x="27" y="12" width="70" height="70" viewBox="0 0 100 100"><use href="#bunny"/><use id="eyes" href="#eyesOpen"/></svg>
   </svg>
+  <div id="epTxt" class="hidden"></div>
   <div id="timeTxt">20:00</div>
   <button id="stopBtn" title="보호자: 그만하기">✕</button>
 </div>
@@ -193,8 +206,8 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('videoTimer_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('videoTimer_'+k,JSON.stringify(v))}catch(e){}}};
 
-let cfg={pw:store.get('pw','0000'),sound:store.get('sound',true),vol:store.get('vol',0.7),mel:store.get('mel','star'),warn:store.get('warn',true)};
-const saveCfg=()=>{for(const k in cfg)store.set(k,cfg[k])};
+let cfg={maxOn:store.get('maxOn2',false),maxMin:store.get('maxMin',30),pw:store.get('pw','0000'),sound:store.get('sound',true),vol:store.get('vol',0.7),mel:store.get('mel','star'),warn:store.get('warn',true)};
+const saveCfg=()=>{for(const k in cfg)store.set(k==='maxOn'?'maxOn2':k,cfg[k])};
 
 /* ---------- 시간 선택 ---------- */
 let mins=store.get('mins',20);
@@ -217,6 +230,19 @@ function drawSlots(){
 }
 drawSlots();
 showMin();
+
+/* ---------- 모드 ---------- */
+let mode=store.get('mode','time');
+function drawMode(){
+  $('mTime').classList.toggle('on',mode==='time');$('mEp').classList.toggle('on',mode==='ep');
+  $('modeDesc').innerHTML=mode==='time'?'정한 시간이 되면 영상 중간이라도 끝나요'
+    :'정해진 편수가 끝나면 자동 종료됩니다.<br>최대 시청 가능 시간은 보호자 설정에서 해 주세요.'+(cfg.maxOn?`<br><b>최대 ${cfg.maxMin}분까지 볼 수 있어요</b>`:'');
+  $('modeDesc').style.fontSize=mode==='ep'?'18px':'';$('modeDesc').style.opacity=mode==='ep'?'.85':'';
+  $('timeArea').classList.toggle('hidden',mode==='ep');
+}
+$('mTime').onclick=()=>{mode='time';store.set('mode',mode);drawMode()};
+$('mEp').onclick=()=>{mode='ep';store.set('mode',mode);drawMode()};
+drawMode();
 
 /* ---------- 소리 (Web Audio) ---------- */
 let ac=null,melTimer=null,playing=false;
@@ -241,7 +267,7 @@ function playOnce(key,vol){
 }
 function startMelody(){
   if(!cfg.sound)return;ensureAC();playing=true;
-  const loop=()=>{if(!playing)return;const ms=playOnce(cfg.mel,cfg.vol);melTimer=setTimeout(loop,ms+1500)};loop();
+  playOnce(cfg.mel,cfg.vol); // 1회만 재생
 }
 function stopMelody(){playing=false;clearTimeout(melTimer)}
 function ding(){if(!cfg.sound||!ac)return;tone(N.G5,ac.currentTime+0.02,0.5,0.25*cfg.vol);tone(N.E5,ac.currentTime+0.3,0.7,0.25*cfg.vol)}
@@ -255,16 +281,27 @@ function makePad(host,title,onDone){
    <div class="err"></div></div>`;
   const pad=host.firstElementChild,dots=pad.querySelectorAll('.dots i'),err=pad.querySelector('.err');
   const draw=()=>dots.forEach((d,i)=>d.classList.toggle('on',i<val.length));
-  pad.querySelectorAll('.key').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.k;err.textContent='';
+  const press=k=>{err.textContent='';
     if(k==='c')val='';else if(k==='b')val=val.slice(0,-1);else if(val.length<4)val+=k;
     draw();
     if(val.length===4){
       if(val===cfg.pw){onDone()}
       else{err.textContent='비밀번호가 달라요';pad.classList.remove('shake');void pad.offsetWidth;pad.classList.add('shake');val='';setTimeout(draw,250)}
     }
-  });
+  };
+  pad.querySelectorAll('.key').forEach(b=>b.onclick=()=>press(b.dataset.k));
+  host._press=press;
 }
+/* 키보드 숫자 입력 (숫자키·숫자패드, Backspace=⌫, Esc=지움) */
+addEventListener('keydown',e=>{
+  if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+  const m=$('mpad'),ep=$('endPad');
+  const host=(m&&!$('modal').classList.contains('hidden')&&m._press)?m:(!$('endOv').classList.contains('hidden')&&ep._press?ep:null);
+  if(!host)return;
+  let k=null;
+  if(/^[0-9]$/.test(e.key))k=e.key;else if(e.key==='Backspace')k='b';else if(e.key==='Escape'||e.key==='Delete')k='c';
+  if(k){e.preventDefault();host._press(k)}
+});
 function openModal(html){$('mbox').innerHTML=html;$('modal').classList.remove('hidden')}
 function closeModal(){$('modal').classList.add('hidden');$('mbox').innerHTML=''}
 function askPw(title,ok){
@@ -282,12 +319,17 @@ function openSettings(){
     <div class="set">한 번 더<input type="password" id="np2" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"></div>
     <div class="set">소리<button class="tog ${cfg.sound?'on':''}" id="sTog"></button></div>
     <div class="set">음량<input type="range" id="vol" min="0.1" max="1" step="0.1" value="${cfg.vol}"></div>
-    <div class="set">멜로디<select id="mel">${opts}</select></div>
+    <div class="set">멜로디<span style="display:flex;gap:6px;align-items:center"><select id="mel" style="width:170px">${opts}</select><button id="preview" title="미리 듣기" style="width:44px;height:44px;border-radius:50%;background:var(--yellow);font-size:20px;box-shadow:0 3px 0 #ecd98a;flex:none">♪</button></span></div>
     <div class="set">1분 전 깜빡임<button class="tog ${cfg.warn?'on':''}" id="wTog"></button></div>
-    <div class="mbtns"><button class="cancel" id="preview">♪ 미리 듣기</button></div>
+    <div class="set">편수 모드<br>최대 시청 시간<span style="display:flex;gap:8px;align-items:center"><button class="tog ${cfg.maxOn?'on':''}" id="mxTog" title="끄면 제한 없음"></button><input type="number" id="mxMin" inputmode="numeric" min="1" max="600" value="${cfg.maxMin}" style="font:inherit;font-size:18px;padding:6px 8px;border-radius:12px;border:2px solid var(--pink);width:80px">분</span></div>
+    <div class="hint" id="mxHint" style="text-align:left;margin:4px 4px 0"></div>
     <div class="msg" id="smsg"></div>
     <div class="mbtns"><button class="cancel" id="sClose">닫기</button><button id="sSave">저장</button></div>`);
-  let snd=cfg.sound,wrn=cfg.warn;
+  let snd=cfg.sound,wrn=cfg.warn,mxo=cfg.maxOn;
+  const mxDraw=()=>{$('mxMin').disabled=!mxo;$('mxMin').style.opacity=mxo?1:.35;
+    $('mxHint').textContent=mxo?`편수 모드에서 시작하고 ${$('mxMin').value||'?'}분이 지나면 영상이 남아도 종료돼요`:'제한 없음 (정해진 편수가 끝날 때까지 봐요)'};
+  $('mxTog').onclick=e=>{mxo=!mxo;e.target.classList.toggle('on',mxo);mxDraw()};
+  $('mxMin').oninput=mxDraw;mxDraw();
   $('sTog').onclick=e=>{snd=!snd;e.target.classList.toggle('on',snd)};
   $('wTog').onclick=e=>{wrn=!wrn;e.target.classList.toggle('on',wrn)};
   $('preview').onclick=()=>{ensureAC();playOnce($('mel').value,+$('vol').value)};
@@ -299,15 +341,19 @@ function openSettings(){
       if(a!==b){$('smsg').textContent='두 비밀번호가 서로 달라요';return}
       cfg.pw=a;
     }
-    cfg.sound=snd;cfg.warn=wrn;cfg.vol=+$('vol').value;cfg.mel=$('mel').value;saveCfg();
+    const mv=Math.round(+$('mxMin').value);
+    if(mxo&&!(mv>=1&&mv<=600)){$('smsg').textContent='최대 시청 시간을 1~600분으로 입력해 주세요';return}
+    cfg.sound=snd;cfg.warn=wrn;cfg.maxOn=mxo;if(mxo)cfg.maxMin=mv;drawMode();cfg.vol=+$('vol').value;cfg.mel=$('mel').value;saveCfg();
     $('smsg').style.color='#2f9a74';$('smsg').textContent='저장했어요!';setTimeout(closeModal,700);
   };
 }
 
 /* ---------- 유튜브 ---------- */
-let ytReady=false,player=null;
+let ytReady=false,player=null,helper=null,helperOK=null;
 window.onYouTubeIframeAPIReady=()=>{ytReady=true};
-const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitYT(){for(let i=0;i<60&&!ytReady;i++)await sleep(250);return ytReady}
 
 function parseYT(u){
   u=(u||'').trim();if(!u)return null;
@@ -317,30 +363,72 @@ function parseYT(u){
   return {vid,list};
 }
 function showErr(t){$('errBox').textContent=t;$('errBox').classList.remove('hidden')}
-let queue=[],qi=0;
-function playNext(){
-  if(state!=='run'||queue.length<2)return;
-  qi=(qi+1)%queue.length;$('errBox').classList.add('hidden');makePlayer(queue[qi]);
+
+/* 영상 길이 확인용 숨은 플레이어 */
+const durMap={};
+function getHelper(){
+  if(helperOK)return helperOK;
+  helperOK=new Promise(res=>{
+    const pv={autoplay:0,mute:1,playsinline:1};if(location.protocol.startsWith('http'))pv.origin=location.origin;
+    helper=new YT.Player('helper',{width:200,height:120,playerVars:pv,events:{onReady:()=>res(helper)}});
+    setTimeout(()=>res(helper),8000);
+  });
+  return helperOK;
 }
-function makePlayer(info){
+async function getDur(vid){
+  if(durMap[vid])return durMap[vid];
+  const h=await getHelper();
+  try{h.cueVideoById(vid)}catch(e){return 0}
+  for(let i=0;i<40;i++){await sleep(200);
+    try{const d=h.getDuration(),cur=(h.getVideoData()||{}).video_id;if(d>0&&cur===vid){durMap[vid]=d;return d}}catch(e){}}
+  return 0;
+}
+async function getIds(list){
+  const h=await getHelper();
+  try{h.cuePlaylist({listType:'playlist',list})}catch(e){return null}
+  for(let i=0;i<40;i++){await sleep(200);try{const p=h.getPlaylist();if(p&&p.length)return p.slice()}catch(e){}}
+  return null;
+}
+async function computeDurations(runId){
+  for(const it of items){
+    if(runId!==run)return;
+    if(it.kind==='video'){it.dur=await getDur(it.vid)}
+    else{it.ids=await getIds(it.list);if(it.ids)for(const id of it.ids){if(runId!==run)return;await getDur(id)}}
+  }
+}
+
+/* 메인 플레이어 */
+let items=[],ii=0;
+function makePlayer(it){
   try{player&&player.destroy()}catch(e){}player=null;
   const pv={autoplay:1,rel:0,fs:0,playsinline:1,modestbranding:1};
   if(location.protocol.startsWith('http'))pv.origin=location.origin;
-  if(info.list){pv.listType='playlist';pv.list=info.list}
+  if(it.kind==='list'){pv.listType='playlist';pv.list=it.list}
   $('player').outerHTML='<div id="player"></div>';
-  player=new YT.Player('player',{width:'100%',height:'100%',videoId:info.vid||undefined,playerVars:pv,
+  player=new YT.Player('player',{width:'100%',height:'100%',videoId:it.kind==='video'?it.vid:undefined,playerVars:pv,
     events:{onReady:e=>{try{e.target.playVideo()}catch(x){}},
-            onStateChange:e=>{if(e.data===0&&state==='run'){
-              // 재생목록이면 목록 끝에서만 다음으로
-              try{const pl=e.target.getPlaylist&&e.target.getPlaylist();if(pl&&e.target.getPlaylistIndex()<pl.length-1)return}catch(x){}
-              playNext()}},
-            onError:e=>{const m={2:'주소가 올바르지 않아요',5:'이 영상은 재생할 수 없어요',100:'영상을 찾을 수 없어요',101:'이 영상은 다른 곳에서 재생이 막혀 있어요',150:'이 영상은 다른 곳에서 재생이 막혀 있어요',153:'재생 설정 오류(153): 파일 여는 방식을 바꿔야 해요'};showErr(m[e.data]||('재생 오류 '+e.data))}}});
+      onStateChange:e=>{
+        if(e.data!==0||state!=='run')return;
+        if(it.kind==='list'){try{const pl=e.target.getPlaylist();if(pl&&e.target.getPlaylistIndex()<pl.length-1)return}catch(x){}}
+        nextItem();
+      },
+      onError:e=>{const m={2:'주소가 올바르지 않아요',5:'이 영상은 재생할 수 없어요',100:'영상을 찾을 수 없어요',101:'이 영상은 다른 곳에서 재생이 막혀 있어요',150:'이 영상은 다른 곳에서 재생이 막혀 있어요',153:'재생 설정 오류(153): 파일 여는 방식을 바꿔야 해요'};
+        showErr((m[e.data]||('재생 오류 '+e.data))+(items.length>1||mode==='ep'?' → 다음으로 넘어가요':''));
+        const r=run;setTimeout(()=>{if(r===run&&state==='run')nextItem()},3000)}}});
+}
+function nextItem(){
+  if(state!=='run')return;
+  $('errBox').classList.add('hidden');
+  if(runMode==='ep'){ii++;if(ii>=items.length){finish();return}}
+  else{if(items.length<2)return;ii=(ii+1)%items.length}
+  makePlayer(items[ii]);
 }
 
 /* ---------- 타이머 ---------- */
-let endAt=0,total=0,tick=null,warned=false,state='idle';
+let endAt=0,maxAt=Infinity,total=0,tick=null,warned=false,state='idle',run=0,runMode='time';
 const C=326.7;
-function fmt(ms){const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function fmt(ms){const s=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')}
 function place(){
   const tb=$('timerBox');
   if(state==='end'){const r=$('slot').getBoundingClientRect();tb.style.left=(r.left+r.width/2)+'px';tb.style.top=(r.top+r.height/2)+'px'}
@@ -348,59 +436,118 @@ function place(){
 }
 addEventListener('resize',place);
 
-function start(sec){
+function confirmBox(msg,yes,no){return new Promise(res=>{
+  openModal(`<h2>확인해 주세요</h2><p style="font-size:20px;line-height:1.5">${msg}</p><div class="mbtns"><button class="cancel" id="cNo">${no}</button><button id="cYes">${yes}</button></div>`);
+  $('cYes').onclick=()=>{closeModal();res(true)};$('cNo').onclick=()=>{closeModal();res(false)};
+})}
+function alertBox(t){openModal(`<h2>앗!</h2><p style="font-size:20px">${t}</p><div class="mbtns"><button id="okb">확인</button></div>`);$('okb').onclick=closeModal}
+
+async function start(test){
   ensureAC();
-  queue=[];qi=0;
+  const list=[];
   for(let i=0;i<5;i++){const s=slots[i];if(!s.on||!s.u)continue;
-    const p=parseYT(s.u);if(p===false){alertBox(`${i+1}번 유튜브 주소가 올바르지 않아요`);return}queue.push(p)}
-  if(!queue.length&&slots.some(s=>s.u)){alertBox('재생할 영상이 선택되지 않았어요.<br>주소 옆 버튼을 눌러 「▶ 재생」으로 바꿔 주세요.');return}
-  const info=queue[0]||null;
-  $('nextBtn').style.display=queue.length>1?'inline-block':'none';
+    const p=parseYT(s.u);if(p===false){alertBox(`${i+1}번 유튜브 주소가 올바르지 않아요`);return}
+    list.push({no:i+1,...p})}
+  if(!list.length&&slots.some(s=>s.u)){alertBox('재생할 영상이 선택되지 않았어요.<br>주소 옆 버튼을 눌러 「▶ 재생」으로 바꿔 주세요.');return}
+  let clockAt=Infinity;
+  if(mode==='ep'&&!test&&cfg.maxOn)clockAt=Date.now()+cfg.maxMin*60000;
+  if(mode==='ep'&&!list.length){alertBox('편수 모드는 영상 주소가 필요해요.<br>주소를 넣고 「▶ 재생」으로 바꿔 주세요.');return}
+  const its=[];
+  for(const p of list){
+    if(mode==='ep'){
+      if(p.vid){its.push({kind:'video',vid:p.vid})}
+      else{
+        const ok=await confirmBox(`<b>${p.no}번</b> 주소는 재생목록이에요.<br>전체를 1편으로 볼까요?`,'응','아니');
+        if(!ok){alertBox(`${p.no}번 칸에 영상 1편짜리 주소를 넣어 주세요`);return}
+        its.push({kind:'list',list:p.list});
+      }
+    }else{its.push(p.list?{kind:'list',list:p.list}:{kind:'video',vid:p.vid})}
+  }
+  items=its;ii=0;run++;runMode=mode;
   store.set('mins',mins);
-  total=sec*1000;endAt=Date.now()+total;warned=false;state='run';
+  const now=Date.now();
+  if(runMode==='time'){total=(test?10:mins*60)*1000;endAt=now+total;maxAt=Infinity}
+  else{total=0;endAt=Infinity;maxAt=test?now+10000:clockAt}
+  warned=false;state='run';
+  $('nextBtn').style.display=(runMode==='time'&&items.length>1)?'inline-block':'none';
+  $('epTxt').classList.toggle('hidden',runMode!=='ep');
   $('setup').classList.add('hidden');$('watch').classList.remove('hidden');$('errBox').classList.add('hidden');
   const tb=$('timerBox');tb.classList.remove('hidden','center','blink');tb.style.transform='';
   $('eyes').setAttribute('href','#eyesOpen');
   tb.style.transition='none';place();void tb.offsetWidth;tb.style.transition='';
-  if(info){$('noVideo').classList.add('hidden');
-    if(ytReady)makePlayer(info);
-    else{let n=0;const w=setInterval(()=>{if(ytReady){clearInterval(w);makePlayer(info)}else if(++n>40){clearInterval(w);showErr('유튜브를 불러오지 못했어요 (인터넷 확인)')}},250)}
-  }else{$('noVideo').classList.remove('hidden')}
   clearInterval(tick);tick=setInterval(update,250);update();
+  if(items.length){
+    $('noVideo').classList.add('hidden');
+    if(!await waitYT()){showErr('유튜브를 불러오지 못했어요 (인터넷 확인)');return}
+    makePlayer(items[0]);
+    if(runMode==='ep')computeDurations(run);
+  }else{$('noVideo').classList.remove('hidden')}
 }
-function alertBox(t){openModal(`<h2>앗!</h2><p style="font-size:20px">${t}</p><div class="mbtns"><button id="okb">확인</button></div>`);$('okb').onclick=closeModal}
+
+/* 편수 모드: 남은 재생 시간 합계 */
+function epRemaining(){
+  let rem=0,unknown=false;
+  const it=items[ii];
+  let cd=0,ct=0,pl=null,pi=0;
+  try{cd=player.getDuration()||0;ct=player.getCurrentTime()||0;if(it.kind==='list'){pl=player.getPlaylist();pi=player.getPlaylistIndex()}}catch(e){}
+  if(it.kind==='video'){const d=cd||it.dur||durMap[it.vid]||0;if(!d)unknown=true;rem+=Math.max(0,d-ct)}
+  else{
+    const ids=pl||it.ids;if(!ids){unknown=true}
+    else{const d=cd||durMap[ids[pi]]||0;if(!d)unknown=true;rem+=Math.max(0,d-ct);
+      for(let j=pi+1;j<ids.length;j++){const x=durMap[ids[j]];if(x)rem+=x;else unknown=true}}
+  }
+  for(let k=ii+1;k<items.length;k++){const t=items[k];
+    if(t.kind==='video'){const x=t.dur||durMap[t.vid];if(x)rem+=x;else unknown=true}
+    else{if(!t.ids){unknown=true;continue}for(const id of t.ids){const x=durMap[id];if(x)rem+=x;else unknown=true}}}
+  return {rem:rem*1000,unknown};
+}
 
 function update(){
-  const left=endAt-Date.now();
-  $('timeTxt').textContent=fmt(left);
-  $('ring').setAttribute('stroke-dashoffset',String(C*(1-Math.max(0,left)/total)));
-  if(cfg.warn&&!warned&&left<=60000&&total>60000){warned=true;$('timerBox').classList.add('blink');ding()}
-  if(left<=0)finish();
+  if(state!=='run')return;
+  const now=Date.now(),tt=$('timeTxt');
+  let left,calc=false;
+  if(runMode==='time'){left=endAt-now}
+  else{
+    $('epTxt').textContent=`${ii+1}/${items.length}편`;
+    const r=player?epRemaining():{rem:0,unknown:true};
+    const maxLeft=maxAt-now;
+    if(r.unknown){calc=maxLeft===Infinity;left=calc?0:maxLeft}
+    else{left=Math.min(r.rem,maxLeft)}
+    if(!calc&&left>total)total=left;
+    if(maxLeft<=0){finish();return}
+  }
+  tt.classList.toggle('calc',calc);
+  tt.textContent=calc?'계산 중…':fmt(left);
+  $('ring').setAttribute('stroke-dashoffset',String(calc||!total?0:C*(1-Math.max(0,left)/total)));
+  if(!calc&&cfg.warn&&!warned&&left<=60000&&left>0&&total>60000){warned=true;$('timerBox').classList.add('blink');ding()}
+  if(runMode==='time'&&left<=0)finish();
 }
 function finish(){
-  clearInterval(tick);state='end';
+  if(state==='end')return;
+  clearInterval(tick);state='end';run++;
   try{player&&player.pauseVideo()}catch(e){}
   const tb=$('timerBox');tb.classList.remove('blink');tb.classList.add('center');
+  $('timeTxt').classList.remove('calc');$('timeTxt').textContent='00:00';$('ring').setAttribute('stroke-dashoffset',String(C));
+  $('epTxt').classList.add('hidden');
   $('eyes').setAttribute('href','#eyesSleep');
   const ov=$('endOv');ov.classList.remove('hidden');void ov.offsetWidth;ov.classList.add('show');
   makePad($('endPad'),'보호자 비밀번호',release);
   requestAnimationFrame(()=>{place();tb.style.transform='translate(-50%,-50%) scale(1.4)'});
   startMelody();
-  // 혹시 영상이 다시 재생되면 계속 멈춤
   tick=setInterval(()=>{try{if(player&&player.getPlayerState&&player.getPlayerState()===1)player.pauseVideo()}catch(e){}},1000);
 }
 function release(){
-  stopMelody();clearInterval(tick);state='idle';
+  stopMelody();clearInterval(tick);state='idle';run++;$('endPad')._press=null;
   const ov=$('endOv');ov.classList.remove('show');ov.classList.add('hidden');
   $('timerBox').classList.add('hidden');
   try{player&&player.stopVideo()}catch(e){}
   try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
   $('watch').classList.add('hidden');$('setup').classList.remove('hidden');
 }
-$('startBtn').onclick=()=>start(mins*60);
-$('testBtn').onclick=()=>start(10);
+$('startBtn').onclick=()=>start(false);
+$('testBtn').onclick=()=>start(true);
 $('stopBtn').onclick=()=>askPw('보호자: 지금 그만하기',release);
-$('nextBtn').onclick=playNext;
+$('nextBtn').onclick=nextItem;
 $('fsBtn').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 
 // 페이지를 떠나려 하면 확인 (시청 중일 때)
