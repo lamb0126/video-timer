@@ -38,7 +38,9 @@ h1{font-size:clamp(30px,6vw,44px);margin:6px 0 4px;font-weight:400}
 .chip.add{background:#fff;border:2px dashed var(--pink)}
 .fact{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px}
 .fact button{font-size:14px;padding:6px 12px;border-radius:999px;background:#f8f4f6;white-space:nowrap}
-.libList{text-align:left;max-height:46vh;overflow:auto;border-top:2px dashed #f6d3dc;border-bottom:2px dashed #f6d3dc;padding:6px 0}
+.fact.io{padding-bottom:10px;border-bottom:2px solid #f6d3dc;margin-bottom:12px}
+.fact.io button{background:var(--sky)}
+.libList{text-align:left;max-height:32vh;overflow:auto;border-top:2px dashed #f6d3dc;border-bottom:2px dashed #f6d3dc;padding:6px 0}
 .li{display:flex;align-items:center;gap:8px;padding:8px 4px;border-radius:14px;cursor:pointer}
 .li.sel{background:#fff0f4}
 .li .ord{width:32px;height:32px;border-radius:50%;border:3px solid var(--pink);display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
@@ -314,7 +316,8 @@ function openLib(){
       <span class="tt"><b>${esc(it.t)}</b><small>${esc(it.u)}</small></span>
       <button class="ib" data-e="${j}" title="고치기">✏</button><button class="ib" data-d="${j}" title="삭제">🗑</button></div>`}).join('')
     :'<div class="empty">이 폴더는 비어 있어요.<br>주소 칸 옆 ⭐를 눌러 저장하세요.</div>';
-  openModal(`<h2>📚 영상 목록</h2>
+  openModal(`<h2 style="margin-bottom:8px">📚 영상 목록</h2>
+    <div class="fact io"><button id="exAll">📤 전체 내보내기</button><button id="exOne">📤 이 폴더만 내보내기</button><button id="imBtn">📥 파일에서 가져오기</button></div>
     <div class="chips">${lib.folders.map((x,i)=>`<button class="chip ${i===libF?'on':''}" data-f="${i}">📁 ${esc(x.n)} (${x.items.length})</button>`).join('')}<button class="chip add" id="fAdd">＋ 새 폴더</button></div>
     <div class="fact"><button id="fRen">✏️ 폴더 이름 변경</button><button id="fDel">🗑 폴더 삭제</button>${f.items.length?'<button id="fAll">이 폴더에서 채우기</button>':''}</div>
     <div class="libList">${rows}</div>
@@ -323,7 +326,6 @@ function openLib(){
     <div class="selBox"><b>현재 재생목록 (${slots.filter(x=>x.u).length}/5)</b>
       <button id="libClr" style="float:right;font-size:13px;padding:4px 10px;border-radius:999px;background:#fff">비우기</button><br>
       ${slots.filter(x=>x.u).length?slots.map((x,k)=>x.u?`<span>${k+1}. ${esc(titleOf(x.u))}</span>`:'').join(' '):'비어 있어요. 폴더에서 영상을 골라 담아 주세요. 다른 폴더에서도 이어서 담을 수 있어요.'}</div>
-    <div class="fact" style="margin-top:14px"><button id="exAll">📤 전체 내보내기</button><button id="exOne">📤 이 폴더만 내보내기</button><button id="imBtn">📥 파일에서 가져오기</button></div>
     <div class="mbtns"><button class="cancel" id="libC">닫기</button></div>`);
   libNote='';
   $('exAll').onclick=()=>exportLib(lib.folders,'전체');
